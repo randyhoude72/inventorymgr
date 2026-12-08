@@ -6,7 +6,7 @@ export function loadOrgInfo() {
 	if (!orgInfoPromise) {
 		const configUrl = `${process.env.PUBLIC_URL || ''}/public/config/orgConfig.json`;
 
-		orgInfoPromise = fetch(configUrl)
+		orgInfoPromise = fetch(configUrl, { cache: 'no-cache' })
 			.then((response) => {
 				if (!response.ok) {
 					throw new Error(`Unable to load organization configuration: ${response.status}`);
