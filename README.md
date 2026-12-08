@@ -21,6 +21,9 @@ To host free you are allowed a large number of API calls prior to having to pay.
 Google Sheets API paired with Google Authentication also allows you to use the Google Sheets security
 to grant access to certain users to be able to modify the sheets.
 
+Signed-in users are automatically logged out after one hour without activity.
+Activity in another open tab keeps the shared session active.
+
 # Setting Up, Customizing, Building and Deploying
 
 ## Google User to Manage Everything

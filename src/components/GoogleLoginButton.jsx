@@ -81,6 +81,9 @@ export default function GoogleLoginButton() {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       const data = await response.json();
+      if (localStorage.getItem('authToken') !== accessToken) {
+        return;
+      }
       console.log('User Data:', data);
       setUserProfileRef.current({ username: data.name || data.email });
       alert(`Welcome, ${data.name}!`);
