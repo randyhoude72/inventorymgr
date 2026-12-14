@@ -16,6 +16,7 @@ import {
 } from '../api/inventorySheet';
 import { loadOrgInfo } from '../api/orgInfo';
 import { loadRoster } from '../api/roster';
+import { getSafeIconClass } from '../api/configValidation';
 import { AuthContext } from '../App';
 
 const InventoryTablePage = ({ inventoryName }) => {
@@ -101,6 +102,7 @@ const InventoryTablePage = ({ inventoryName }) => {
   const canCheckOut = selectedEntry?.status === STATUS_AVAILABLE;
   const canCheckIn = selectedEntry?.status === STATUS_IN_USE;
   const canRepair = selectedEntry?.status === STATUS_BROKEN;
+  const inventoryIconClass = getSafeIconClass(inventoryInfo?.icon);
 
   const handleCheckOut = async () => {
     if (!selectedEntry) {
@@ -251,8 +253,9 @@ const InventoryTablePage = ({ inventoryName }) => {
   return (
     <main className="page-content inventory-container" style={{ padding: '20px' }}>
       <h1>
-        {/* icon is stored in orgConfig as an <i> markup string, so it must be injected as HTML. */}
-        <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: inventoryInfo.icon }} />
+        {inventoryIconClass && (
+          <i className={`fi ${inventoryIconClass}`} aria-hidden="true" />
+        )}
         {' '}
         {inventoryInfo.name} Inventory
       </h1>

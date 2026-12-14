@@ -1,6 +1,7 @@
 // src/pages/LandingPage.jsx
 import React, { useEffect, useState } from 'react';
 import { loadOrgInfo } from '../api/orgInfo';
+import { getSafeExternalUrl } from '../api/configValidation';
 
 const LandingPage = () => {
     const [orgInfo, setOrgInfo] = useState(null);
@@ -44,13 +45,21 @@ const LandingPage = () => {
                 <p>No information links are configured.</p>
             ) : (
                 <ul>
-                    {informationLinks.map((link) => (
-                        <li key={link.url}>
-                            <a href={link.url} target="_blank" rel="noopener noreferrer">
-                                {link.name}
-                            </a>
-                        </li>
-                    ))}
+                    {informationLinks.map((link) => {
+                        const safeUrl = getSafeExternalUrl(link.url);
+
+                        return (
+                            <li key={`${link.name}-${link.url}`}>
+                                {safeUrl ? (
+                                    <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                                        {link.name}
+                                    </a>
+                                ) : (
+                                    <span>{link.name} (invalid link URL)</span>
+                                )}
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </main>

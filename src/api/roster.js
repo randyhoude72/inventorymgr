@@ -2,21 +2,13 @@ import { loadOrgInfo } from './orgInfo';
 
 const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
-export const ROSTER_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-
-function getAccessToken(explicitToken) {
-	return explicitToken || localStorage.getItem('authToken');
-}
-
 /**
  * Reads the Name/Email columns from the roster spreadsheet.
- * @param {string} [accessToken] OAuth access token; falls back to the stored auth token.
+ * @param {string} accessToken OAuth access token.
  * @returns {Promise<Array<{ name: string, email: string }>>}
  */
 export async function loadRoster(accessToken) {
-	const token = getAccessToken(accessToken);
-
-	if (!token) {
+	if (!accessToken) {
 		throw new Error('A Google access token is required to read the roster.');
 	}
 
@@ -31,7 +23,7 @@ export async function loadRoster(accessToken) {
 	const url = `${SHEETS_API_BASE}/${encodeURIComponent(config.rosterSheetId)}/values/${encodeURIComponent(range)}`;
 
 	const response = await fetch(url, {
-		headers: { Authorization: `Bearer ${token}` },
+		headers: { Authorization: `Bearer ${accessToken}` },
 	});
 
 	if (!response.ok) {

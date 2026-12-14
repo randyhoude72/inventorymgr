@@ -9,7 +9,7 @@
         {
             "name": "Tent",
             "namePlural": "Tents",
-            "icon": "<i class=\"fi fi-ts-tents\"></i>",
+            "icon": "fi-ts-tents",
             "sheetId": "YOUR_INVENTORY_GOOGLE_SHEET_ID",
             "tabName": "Inventory",
             "location": "Storage Location Description"

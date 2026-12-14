@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { INVENTORY_SCOPE } from '../api/inventorySheet';
 import { loadOrgInfo } from '../api/orgInfo';
-import { ROSTER_SCOPE } from '../api/roster';
 import { AuthContext } from '../App';
 
 export default function GoogleLoginButton() {
@@ -9,12 +8,14 @@ export default function GoogleLoginButton() {
   const tokenClientRef = useRef(null);
   const [isSdkReady, setIsSdkReady] = useState(false);
   const [sdkError, setSdkError] = useState(null);
-  const { login, setUserProfile } = useContext(AuthContext);
+  const { login, setUserProfile, token } = useContext(AuthContext);
   const loginRef = useRef(login);
   const setUserProfileRef = useRef(setUserProfile);
+  const accessTokenRef = useRef(token);
 
   loginRef.current = login;
   setUserProfileRef.current = setUserProfile;
+  accessTokenRef.current = token;
 
   useEffect(() => {
     let isMounted = true;
@@ -40,10 +41,10 @@ export default function GoogleLoginButton() {
           if (isMounted && window.google?.accounts?.oauth2) {
             tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
               client_id: config.clientId,
-              scope: `https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email ${ROSTER_SCOPE} ${INVENTORY_SCOPE}`,
+              scope: `https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email ${INVENTORY_SCOPE}`,
               callback: (tokenResponse) => {
                 if (tokenResponse && tokenResponse.access_token) {
-                  console.log('Access Token Received:', tokenResponse.access_token);
+                  accessTokenRef.current = tokenResponse.access_token;
                   loginRef.current(tokenResponse.access_token);
                   handleFetchUserData(tokenResponse.access_token);
                 }
@@ -80,15 +81,17 @@ export default function GoogleLoginButton() {
       const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
+      if (!response.ok) {
+        throw new Error(`Unable to load Google profile (${response.status}).`);
+      }
+
       const data = await response.json();
-      if (localStorage.getItem('authToken') !== accessToken) {
+      if (accessTokenRef.current !== accessToken) {
         return;
       }
-      console.log('User Data:', data);
       setUserProfileRef.current({ username: data.name || data.email });
-      alert(`Welcome, ${data.name}!`);
     } catch (error) {
-      console.error('Error fetching user data:', error);
+      setSdkError(error.message || 'Unable to load Google profile.');
     }
   };
 

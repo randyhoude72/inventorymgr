@@ -22,7 +22,8 @@ Google Sheets API paired with Google Authentication also allows you to use the G
 to grant access to certain users to be able to modify the sheets.
 
 Signed-in users are automatically logged out after one hour without activity.
-Activity in another open tab keeps the shared session active.
+OAuth credentials are kept in memory, so reloading the application requires signing in again.
+Activity in another open, signed-in tab keeps the shared inactivity deadline active.
 
 # Setting Up, Customizing, Building and Deploying
 
@@ -135,3 +136,4 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/d
 ### `npm run build` fails to minify
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+

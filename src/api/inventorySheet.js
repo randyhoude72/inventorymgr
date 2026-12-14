@@ -19,10 +19,6 @@ const COLUMN_FIELDS = {
 	notes: 'Notes',
 };
 
-function getAccessToken(explicitToken) {
-	return explicitToken || localStorage.getItem('authToken');
-}
-
 function columnLetter(index) {
 	let letter = '';
 	let remaining = index;
@@ -69,9 +65,7 @@ export class InventorySheet {
 	}
 
 	async request(path, options = {}, accessToken) {
-		const token = getAccessToken(accessToken);
-
-		if (!token) {
+		if (!accessToken) {
 			throw new Error('A Google access token is required to access the inventory sheet.');
 		}
 
@@ -79,7 +73,7 @@ export class InventorySheet {
 			...options,
 			headers: {
 				...(options.headers || {}),
-				Authorization: `Bearer ${token}`,
+				Authorization: `Bearer ${accessToken}`,
 				'Content-Type': 'application/json',
 			},
 		});
@@ -172,7 +166,7 @@ export class InventorySheet {
 			tabId = created.replies[0].addSheet.properties.sheetId;
 
 			await this.request(
-				`/values/${encodeURIComponent(`${tabName}!A1:D1`)}?valueInputOption=USER_ENTERED`,
+				`/values/${encodeURIComponent(`${tabName}!A1:D1`)}?valueInputOption=RAW`,
 				{
 					method: 'PUT',
 					body: JSON.stringify({ values: [HISTORY_HEADERS] }),
@@ -199,7 +193,7 @@ export class InventorySheet {
 		);
 
 		return this.request(
-			`/values/${encodeURIComponent(`${tabName}!A2:D2`)}?valueInputOption=USER_ENTERED`,
+			`/values/${encodeURIComponent(`${tabName}!A2:D2`)}?valueInputOption=RAW`,
 			{
 				method: 'PUT',
 				body: JSON.stringify({ values: [[formatDateTime(), description, condition, issues]] }),
@@ -266,7 +260,7 @@ export class InventorySheet {
 			'/values:batchUpdate',
 			{
 				method: 'POST',
-				body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data }),
+				body: JSON.stringify({ valueInputOption: 'RAW', data }),
 			},
 			accessToken,
 		);

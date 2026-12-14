@@ -10,36 +10,25 @@ import Navbar from './components/Navbar';
 
 // --- Context for Global State Management ---
 export const AuthContext = React.createContext();
-const USER_PROFILE_STORAGE_KEY = 'userProfile';
 const LAST_ACTIVITY_STORAGE_KEY = 'lastActivity';
 const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
 
 export const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => {
-    const storedToken = localStorage.getItem('authToken');
-    const lastActivity = localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY);
-    if (storedToken && lastActivity && Date.now() - Number(lastActivity) >= INACTIVITY_TIMEOUT) {
-      localStorage.removeItem('authToken');
-      localStorage.removeItem(USER_PROFILE_STORAGE_KEY);
-      localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
-      return null;
-    }
-    if (storedToken && !lastActivity) {
-      localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()));
-    }
-    return storedToken;
-  });
-  const [userProfile, setUserProfile] = useState(() => {
-    const storedProfile = localStorage.getItem(USER_PROFILE_STORAGE_KEY);
-    return storedProfile ? JSON.parse(storedProfile) : null;
-  });
+  const [token, setToken] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
 
   const logout = useCallback(() => {
     localStorage.removeItem('authToken');
-    localStorage.removeItem(USER_PROFILE_STORAGE_KEY);
+    localStorage.removeItem('userProfile');
     localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
     setToken(null);
     setUserProfile(null);
+  }, []);
+
+  useEffect(() => {
+    // Remove credentials left by older versions that persisted them in localStorage.
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('userProfile');
   }, []);
 
   useEffect(() => {
@@ -48,10 +37,6 @@ export const AuthProvider = ({ children }) => {
     let timer;
     const checkInactivity = () => {
       clearTimeout(timer);
-      if (!localStorage.getItem('authToken')) {
-        logout();
-        return;
-      }
       const lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
       const remaining = INACTIVITY_TIMEOUT - (Date.now() - lastActivity);
       if (!lastActivity || remaining <= 0) {
@@ -62,8 +47,7 @@ export const AuthProvider = ({ children }) => {
     };
     const recordActivity = () => {
       const lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
-      if (!localStorage.getItem('authToken') || !lastActivity ||
-          Date.now() - lastActivity >= INACTIVITY_TIMEOUT) {
+      if (!lastActivity || Date.now() - lastActivity >= INACTIVITY_TIMEOUT) {
         logout();
         return;
       }
@@ -71,7 +55,7 @@ export const AuthProvider = ({ children }) => {
       checkInactivity();
     };
     const handleStorage = (event) => {
-      if (event.key === 'authToken' || event.key === LAST_ACTIVITY_STORAGE_KEY || event.key === null) {
+      if (event.key === LAST_ACTIVITY_STORAGE_KEY || event.key === null) {
         checkInactivity();
       }
     };
@@ -97,11 +81,9 @@ export const AuthProvider = ({ children }) => {
     userProfile,
     login: (newToken) => {
       localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()));
-      localStorage.setItem('authToken', newToken);
       setToken(newToken);
     },
     setUserProfile: (profile) => {
-      localStorage.setItem(USER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
       setUserProfile(profile);
     },
     logout,

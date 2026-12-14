@@ -59,7 +59,7 @@ test('user activity resets the inactivity deadline', () => {
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
 
-test('does not restore a session that expired while the app was closed', () => {
+test('does not restore credentials persisted by an older version', () => {
   localStorage.setItem('authToken', 'token');
   localStorage.setItem('userProfile', JSON.stringify({ username: 'User' }));
   localStorage.setItem('lastActivity', String(Date.now() - HOUR));
@@ -69,14 +69,21 @@ test('does not restore a session that expired while the app was closed', () => {
   expect(localStorage.getItem('userProfile')).toBeNull();
 });
 
-test('preserves the original inactivity deadline after a reload', () => {
+test('keeps OAuth credentials and profile data in memory only', () => {
+  render(<AuthProvider><SessionControls /></AuthProvider>);
+  fireEvent.click(screen.getByText('Sign in'));
+
+  expect(screen.getByText('Signed in')).toBeInTheDocument();
+  expect(localStorage.getItem('authToken')).toBeNull();
+  expect(localStorage.getItem('userProfile')).toBeNull();
+});
+
+test('does not restore an in-memory session after a reload', () => {
   const { unmount } = render(<AuthProvider><SessionControls /></AuthProvider>);
   fireEvent.click(screen.getByText('Sign in'));
   act(() => jest.advanceTimersByTime(HOUR - 1000));
   unmount();
   render(<AuthProvider><SessionControls /></AuthProvider>);
-  expect(screen.getByText('Signed in')).toBeInTheDocument();
-  act(() => jest.advanceTimersByTime(1000));
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
 
@@ -96,13 +103,11 @@ test('activity after the deadline cannot revive a suspended session', () => {
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
 
-test('gives existing sessions without activity data an hour', () => {
+test('does not restore legacy tokens without activity data', () => {
   localStorage.setItem('authToken', 'token');
   render(<AuthProvider><SessionControls /></AuthProvider>);
-  act(() => jest.advanceTimersByTime(HOUR - 1));
-  expect(screen.getByText('Signed in')).toBeInTheDocument();
-  act(() => jest.advanceTimersByTime(1));
   expect(screen.getByText('Signed out')).toBeInTheDocument();
+  expect(localStorage.getItem('authToken')).toBeNull();
 });
 
 test('respects activity and logout in another tab', () => {
@@ -113,7 +118,7 @@ test('respects activity and logout in another tab', () => {
   fireEvent(window, new StorageEvent('storage', { key: 'lastActivity' }));
   act(() => jest.advanceTimersByTime(1000));
   expect(screen.getByText('Signed in')).toBeInTheDocument();
-  localStorage.removeItem('authToken');
-  fireEvent(window, new StorageEvent('storage', { key: 'authToken' }));
+  localStorage.removeItem('lastActivity');
+  fireEvent(window, new StorageEvent('storage', { key: 'lastActivity' }));
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });

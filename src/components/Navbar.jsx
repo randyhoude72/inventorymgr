@@ -2,6 +2,7 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { loadOrgInfo } from '../api/orgInfo';
+import { getSafeIconClass } from '../api/configValidation';
 import { AuthContext } from '../App';
 
 const Navbar = () => {
@@ -34,6 +35,7 @@ const Navbar = () => {
 
     const inventories = organization?.inventory || [];
     const selectedInventory = inventories.find((item) => item.name === activeInventory);
+    const selectedInventoryIcon = getSafeIconClass(selectedInventory?.icon);
 
     return (
         <nav style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: '#333', color: 'white' }}>
@@ -47,8 +49,8 @@ const Navbar = () => {
                     <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
                         <label htmlFor="inventory-select">Inventory:</label>
                         {/* <option> can't render icon-font markup, so show the active icon beside the select instead. */}
-                        {selectedInventory && (
-                            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: selectedInventory.icon }} />
+                        {selectedInventoryIcon && (
+                            <i className={`fi ${selectedInventoryIcon}`} aria-hidden="true" />
                         )}
                         <select
                             id="inventory-select"

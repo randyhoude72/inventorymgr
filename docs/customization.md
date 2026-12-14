@@ -16,7 +16,7 @@ Attributes:
               troop had both tents and kayaks.
 * inventory.name - the singular name of the objects in the inventory.  Ex: Tent
 * inventory.namePlural - the name used when describing multiple objects in the inventory.  Ex: Tents
-* inventory.icon - the flaticon to use for the inventory object.  See: https://www.flaticon.com/free-icon-font
+* inventory.icon - a Flaticon icon class, such as `fi-ts-tents` (without HTML markup). See: https://www.flaticon.com/free-icon-font
 * inventory.sheetId - the ID of the Google Sheet for this inventory object.  I suggest a sheet per type of object as this
                       app adds sheets for history of objects.  The columns should be: "ID, Description, Status, Who, Date, Notes" other columns are ignored.
                       ID is a unique identifier, ex: Tent-2022-006.  The description is something that makes sense to the user, ex: "Alps Extreme 3P".
@@ -26,6 +26,10 @@ Attributes:
 * informationLinks - This is just a list of informational links do display on the page displayed when you log in.  Its not required, but I did not want a blank page.
 * informationLinks.name - the display name for a URL.
 * informationLinks.url - the URL of the link.
+
+Use only `http://` or `https://` URLs for information links. When upgrading an existing
+configuration, replace icon HTML such as `<i class="fi fi-ts-tents"></i>` with the class
+name `fi-ts-tents`.
 
 ```customizations/orgConfig.json
 {
@@ -39,7 +43,7 @@ Attributes:
         {
             "name": "Tent",
             "namePlural": "Tents",
-            "icon": "<i class=\"fi fi-ts-tents\"></i>",
+            "icon": "fi-ts-tents",
             "sheetId": "t1t2t3t4t5t6t7t8t9t0t1t2t3t4t5t6t7t8t9t0t1t2",
             "tabName": "Inventory",
             "location": "Troop Garage: 123 Scout St, City, ST"
