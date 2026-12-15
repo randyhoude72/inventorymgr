@@ -1,3 +1,5 @@
+import { fetchWithAccessToken, quoteSheetTabName } from './googleSheets';
+
 const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
 export const INVENTORY_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
@@ -69,14 +71,17 @@ export class InventorySheet {
 			throw new Error('A Google access token is required to access the inventory sheet.');
 		}
 
-		const response = await fetch(`${SHEETS_API_BASE}/${encodeURIComponent(this.sheetId)}${path}`, {
-			...options,
-			headers: {
-				...(options.headers || {}),
-				Authorization: `Bearer ${accessToken}`,
-				'Content-Type': 'application/json',
+		const response = await fetchWithAccessToken(
+			`${SHEETS_API_BASE}/${encodeURIComponent(this.sheetId)}${path}`,
+			{
+				...options,
+				headers: {
+					...(options.headers || {}),
+					'Content-Type': 'application/json',
+				},
 			},
-		});
+			accessToken,
+		);
 
 		if (!response.ok) {
 			const details = await response.text();
@@ -90,7 +95,7 @@ export class InventorySheet {
 	 * @returns {Promise<Array<{ rowNumber: number, id: string, description: string, status: string, who: string, date: string, notes: string }>>}
 	 */
 	async load(accessToken) {
-		const range = `${this.tabName}!A:Z`;
+		const range = `${quoteSheetTabName(this.tabName)}!A:Z`;
 		const data = await this.request(
 			`/values/${encodeURIComponent(range)}`,
 			{ method: 'GET' },
@@ -132,6 +137,28 @@ export class InventorySheet {
 		}, []);
 	}
 
+	async getCurrentEntry(entry, expectedStatus, accessToken) {
+		if (!entry || !entry.id) {
+			throw new Error('An inventory entry with an ID is required.');
+		}
+
+		// Refresh and resolve by ID immediately before writing; row numbers may have shifted.
+		const matches = (await this.load(accessToken)).filter((current) => current.id === entry.id);
+
+		if (matches.length !== 1) {
+			throw new Error(`Expected one inventory entry with ID "${entry.id}", found ${matches.length}.`);
+		}
+
+		const current = matches[0];
+		if (current.status !== expectedStatus) {
+			throw new Error(
+				`Entry "${entry.id}" is now "${current.status}" and cannot be changed as requested. Refresh and try again.`,
+			);
+		}
+
+		return current;
+	}
+
 	/**
 	 * Adds a dated entry to the per-item "History-<ID>" tab, creating the tab if needed.
 	 */
@@ -166,7 +193,7 @@ export class InventorySheet {
 			tabId = created.replies[0].addSheet.properties.sheetId;
 
 			await this.request(
-				`/values/${encodeURIComponent(`${tabName}!A1:D1`)}?valueInputOption=RAW`,
+				`/values/${encodeURIComponent(`${quoteSheetTabName(tabName)}!A1:D1`)}?valueInputOption=RAW`,
 				{
 					method: 'PUT',
 					body: JSON.stringify({ values: [HISTORY_HEADERS] }),
@@ -193,7 +220,7 @@ export class InventorySheet {
 		);
 
 		return this.request(
-			`/values/${encodeURIComponent(`${tabName}!A2:D2`)}?valueInputOption=RAW`,
+			`/values/${encodeURIComponent(`${quoteSheetTabName(tabName)}!A2:D2`)}?valueInputOption=RAW`,
 			{
 				method: 'PUT',
 				body: JSON.stringify({ values: [[formatDateTime(), description, condition, issues]] }),
@@ -223,7 +250,7 @@ export class InventorySheet {
 		}
 
 		const data = await this.request(
-			`/values/${encodeURIComponent(`${tabName}!A2:D`)}`,
+			`/values/${encodeURIComponent(`${quoteSheetTabName(tabName)}!A2:D`)}`,
 			{ method: 'GET' },
 			accessToken,
 		);
@@ -251,7 +278,7 @@ export class InventorySheet {
 			}
 
 			return {
-				range: `${this.tabName}!${columnLetter(index)}${rowNumber}`,
+				range: `${quoteSheetTabName(this.tabName)}!${columnLetter(index)}${rowNumber}`,
 				values: [[value]],
 			};
 		});
@@ -270,16 +297,13 @@ export class InventorySheet {
 	 * Marks an available entry as in use by the selected roster member.
 	 */
 	async checkOut(entry, { who, approvedBy }, accessToken) {
-		if (entry.status !== STATUS_AVAILABLE) {
-			throw new Error(`Only entries with the "${STATUS_AVAILABLE}" status can be checked out.`);
-		}
-
 		if (!who) {
 			throw new Error('A roster member must be selected before checking out.');
 		}
 
+		const current = await this.getCurrentEntry(entry, STATUS_AVAILABLE, accessToken);
 		const result = await this.updateRowFields(
-			entry.rowNumber,
+			current.rowNumber,
 			{
 				who,
 				status: STATUS_IN_USE,
@@ -290,9 +314,9 @@ export class InventorySheet {
 		);
 
 		await this.appendHistory(
-			entry,
+			current,
 			{
-				description: `${who} checked out ${entry.id} - ${entry.description} by ${approvedBy || 'Unknown user'}`,
+				description: `${who} checked out ${current.id} - ${current.description} by ${approvedBy || 'Unknown user'}`,
 			},
 			accessToken,
 		);
@@ -304,19 +328,20 @@ export class InventorySheet {
 	 * Returns an in-use entry to the inventory, either available again or flagged as broken.
 	 */
 	async checkIn(entry, { condition, checkedInBy, brokenDescription }, accessToken) {
-		if (entry.status !== STATUS_IN_USE) {
-			throw new Error(`Only entries with the "${STATUS_IN_USE}" status can be checked in.`);
+		if (condition !== CONDITION_BROKEN && condition !== CONDITION_GOOD) {
+			throw new Error(`Unknown check in condition: ${condition}`);
 		}
 
-		const historyDescription = `${entry.who || 'Unknown'} checked in ${entry.id} - ${entry.description} by ${checkedInBy || 'Unknown user'}, Condition: ${condition}`;
+		if (condition === CONDITION_BROKEN && !brokenDescription) {
+			throw new Error('A description of the damage is required when checking in a broken item.');
+		}
+
+		const current = await this.getCurrentEntry(entry, STATUS_IN_USE, accessToken);
+		const historyDescription = `${current.who || 'Unknown'} checked in ${current.id} - ${current.description} by ${checkedInBy || 'Unknown user'}, Condition: ${condition}`;
 
 		if (condition === CONDITION_BROKEN) {
-			if (!brokenDescription) {
-				throw new Error('A description of the damage is required when checking in a broken item.');
-			}
-
 			const brokenResult = await this.updateRowFields(
-				entry.rowNumber,
+				current.rowNumber,
 				{
 					status: STATUS_BROKEN,
 					notes: brokenDescription,
@@ -325,7 +350,7 @@ export class InventorySheet {
 			);
 
 			await this.appendHistory(
-				entry,
+				current,
 				{ description: historyDescription, condition, issues: brokenDescription },
 				accessToken,
 			);
@@ -333,23 +358,19 @@ export class InventorySheet {
 			return brokenResult;
 		}
 
-		if (condition !== CONDITION_GOOD) {
-			throw new Error(`Unknown check in condition: ${condition}`);
-		}
-
 		const result = await this.updateRowFields(
-			entry.rowNumber,
+			current.rowNumber,
 			{
 				status: STATUS_AVAILABLE,
 				who: '',
 				date: formatDate(),
-				notes: `Last used by: ${entry.who || 'Unknown'} and checked in by ${checkedInBy || 'Unknown user'}.`,
+				notes: `Last used by: ${current.who || 'Unknown'} and checked in by ${checkedInBy || 'Unknown user'}.`,
 			},
 			accessToken,
 		);
 
 		await this.appendHistory(
-			entry,
+			current,
 			{ description: historyDescription, condition },
 			accessToken,
 		);
@@ -361,18 +382,15 @@ export class InventorySheet {
 	 * Returns a broken entry to service once the reported damage has been resolved.
 	 */
 	async repair(entry, { resolution, repairedBy }, accessToken) {
-		if (entry.status !== STATUS_BROKEN) {
-			throw new Error(`Only entries with the "${STATUS_BROKEN}" status can be repaired.`);
-		}
-
 		if (!resolution) {
 			throw new Error('A resolution is required when repairing an item.');
 		}
 
+		const current = await this.getCurrentEntry(entry, STATUS_BROKEN, accessToken);
 		const user = repairedBy || 'Unknown user';
 
 		const result = await this.updateRowFields(
-			entry.rowNumber,
+			current.rowNumber,
 			{
 				status: STATUS_AVAILABLE,
 				date: formatDate(),
@@ -382,9 +400,9 @@ export class InventorySheet {
 		);
 
 		await this.appendHistory(
-			entry,
+			current,
 			{
-				description: `${user} repaired ${entry.id} - ${entry.description}`,
+				description: `${user} repaired ${current.id} - ${current.description}`,
 				condition: CONDITION_REPAIRED,
 				issues: resolution,
 			},

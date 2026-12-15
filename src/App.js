@@ -1,6 +1,7 @@
 // App.js 
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AUTH_UNAUTHORIZED_EVENT } from './api/googleSheets';
 // Import your components/pages
 import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
@@ -12,16 +13,21 @@ import Navbar from './components/Navbar';
 export const AuthContext = React.createContext();
 const LAST_ACTIVITY_STORAGE_KEY = 'lastActivity';
 const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
+const ACTIVITY_SYNC_INTERVAL = 30 * 1000;
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
+  const [tokenExpiresAt, setTokenExpiresAt] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
 
   const logout = useCallback(() => {
     localStorage.removeItem('authToken');
     localStorage.removeItem('userProfile');
     localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
     setToken(null);
+    setTokenExpiresAt(null);
     setUserProfile(null);
   }, []);
 
@@ -38,7 +44,10 @@ export const AuthProvider = ({ children }) => {
     const checkInactivity = () => {
       clearTimeout(timer);
       const lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
-      const remaining = INACTIVITY_TIMEOUT - (Date.now() - lastActivity);
+      const inactivityRemaining = INACTIVITY_TIMEOUT - (Date.now() - lastActivity);
+      const tokenRemaining = tokenExpiresAt ? tokenExpiresAt - Date.now() : Infinity;
+      const remaining = Math.min(inactivityRemaining, tokenRemaining);
+
       if (!lastActivity || remaining <= 0) {
         logout();
         return;
@@ -46,12 +55,19 @@ export const AuthProvider = ({ children }) => {
       timer = setTimeout(checkInactivity, remaining);
     };
     const recordActivity = () => {
+      const now = Date.now();
       const lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
-      if (!lastActivity || Date.now() - lastActivity >= INACTIVITY_TIMEOUT) {
+      if (!lastActivity || now - lastActivity >= INACTIVITY_TIMEOUT ||
+          (tokenExpiresAt && now >= tokenExpiresAt)) {
         logout();
         return;
       }
-      localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()));
+
+      if (now - lastActivity < ACTIVITY_SYNC_INTERVAL) {
+        return;
+      }
+
+      localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(now));
       checkInactivity();
     };
     const handleStorage = (event) => {
@@ -73,15 +89,32 @@ export const AuthProvider = ({ children }) => {
       document.removeEventListener('visibilitychange', checkInactivity);
       window.removeEventListener('storage', handleStorage);
     };
-  }, [token, logout]);
+  }, [token, tokenExpiresAt, logout]);
+
+  useEffect(() => {
+    const handleUnauthorized = (event) => {
+      if (event.detail?.token === tokenRef.current) {
+        logout();
+      }
+    };
+
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [logout]);
 
   const value = useMemo(() => ({
     isAuthenticated: !!token,
     token,
     userProfile,
-    login: (newToken) => {
+    login: (newToken, expiresInSeconds) => {
       localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()));
       setToken(newToken);
+      const expiresIn = Number(expiresInSeconds);
+      setTokenExpiresAt(
+        Number.isFinite(expiresIn) && expiresIn > 0
+          ? Date.now() + expiresIn * 1000
+          : null,
+      );
     },
     setUserProfile: (profile) => {
       setUserProfile(profile);

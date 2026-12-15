@@ -22,7 +22,8 @@ Google Sheets API paired with Google Authentication also allows you to use the G
 to grant access to certain users to be able to modify the sheets.
 
 Signed-in users are automatically logged out after one hour without activity.
-OAuth credentials are kept in memory, so reloading the application requires signing in again.
+Google access tokens also expire; users must sign in again when a token expires. OAuth credentials
+are kept in memory, so reloading the application requires signing in again.
 Activity in another open, signed-in tab keeps the shared inactivity deadline active.
 
 # Setting Up, Customizing, Building and Deploying

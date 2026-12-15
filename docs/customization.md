@@ -31,6 +31,9 @@ Use only `http://` or `https://` URLs for information links. When upgrading an e
 configuration, replace icon HTML such as `<i class="fi fi-ts-tents"></i>` with the class
 name `fi-ts-tents`.
 
+The `npm start` prestart script copies this configuration to `public/config/orgConfig.json`
+for local development. Production builds place it at `build/config/orgConfig.json`.
+
 ```customizations/orgConfig.json
 {
     "name": "Troop 123",

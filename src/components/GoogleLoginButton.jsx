@@ -1,5 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { INVENTORY_SCOPE } from '../api/inventorySheet';
+import { fetchWithAccessToken } from '../api/googleSheets';
+import { loadGoogleIdentity } from '../api/googleIdentity';
 import { loadOrgInfo } from '../api/orgInfo';
 import { AuthContext } from '../App';
 
@@ -19,7 +21,6 @@ export default function GoogleLoginButton() {
 
   useEffect(() => {
     let isMounted = true;
-    let script;
 
     loadOrgInfo()
       .then((config) => {
@@ -27,60 +28,59 @@ export default function GoogleLoginButton() {
           throw new Error('Organization configuration does not include a Google client ID.');
         }
 
+        return loadGoogleIdentity().then((google) => ({ config, google }));
+      })
+      .then(({ config, google }) => {
         if (!isMounted) {
           return;
         }
 
-        script = document.createElement('script');
-        script.src = 'https://accounts.google.com/gsi/client';
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
+        tokenClientRef.current = google.accounts.oauth2.initTokenClient({
+          client_id: config.clientId,
+          scope: `https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email ${INVENTORY_SCOPE}`,
+          callback: (tokenResponse) => {
+            if (tokenResponse?.error) {
+              setSdkError(`Google sign-in failed: ${tokenResponse.error}`);
+              return;
+            }
 
-        script.onload = () => {
-          if (isMounted && window.google?.accounts?.oauth2) {
-            tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
-              client_id: config.clientId,
-              scope: `https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email ${INVENTORY_SCOPE}`,
-              callback: (tokenResponse) => {
-                if (tokenResponse && tokenResponse.access_token) {
-                  accessTokenRef.current = tokenResponse.access_token;
-                  loginRef.current(tokenResponse.access_token);
-                  handleFetchUserData(tokenResponse.access_token);
-                }
-              },
-            });
-            setIsSdkReady(true);
-          } else if (isMounted) {
-            setSdkError('Google SDK failed to initialize.');
-          }
-        };
+            if (!tokenResponse?.access_token) {
+              setSdkError('Google sign-in did not return an access token.');
+              return;
+            }
 
-        script.onerror = () => {
-          if (isMounted) {
-            setSdkError('Google SDK failed to load.');
-          }
-        };
+            const expiresIn = Number(tokenResponse.expires_in);
+            if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+              setSdkError('Google sign-in did not return a valid token expiration.');
+              return;
+            }
+
+            accessTokenRef.current = tokenResponse.access_token;
+            loginRef.current(tokenResponse.access_token, expiresIn);
+            handleFetchUserData(tokenResponse.access_token);
+          },
+        });
+        setIsSdkReady(true);
       })
       .catch((error) => {
         if (isMounted) {
-          setSdkError(error.message);
+          setSdkError(error.message || 'Google SDK failed to initialize.');
         }
       });
 
-    // Cleanup script on unmount
     return () => {
       isMounted = false;
-      script?.remove();
     };
   }, []);
 
   // 3. Handle user profile fetching
   const handleFetchUserData = async (accessToken) => {
     try {
-      const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+      const response = await fetchWithAccessToken(
+        'https://www.googleapis.com/oauth2/v3/userinfo',
+        {},
+        accessToken,
+      );
       if (!response.ok) {
         throw new Error(`Unable to load Google profile (${response.status}).`);
       }

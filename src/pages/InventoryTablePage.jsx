@@ -28,7 +28,7 @@ const InventoryTablePage = ({ inventoryName }) => {
   const [roster, setRoster] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedRowNumber, setSelectedRowNumber] = useState(null);
+  const [selectedEntryId, setSelectedEntryId] = useState(null);
   const [selectedRosterName, setSelectedRosterName] = useState('');
   const [checkInCondition, setCheckInCondition] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
@@ -44,9 +44,22 @@ const InventoryTablePage = ({ inventoryName }) => {
     const initialize = async () => {
       setIsLoading(true);
       setError(null);
+      setInventoryInfo(null);
+      setData([]);
+      setRoster([]);
+      setSelectedEntryId(null);
+      setSelectedRosterName('');
+      setCheckInCondition('');
+      setHistory(null);
+      setIsLoadingHistory(false);
+      sheetRef.current = null;
 
       try {
         const config = await loadOrgInfo();
+        if (!isMounted) {
+          return;
+        }
+
         const inventories = config.inventory || [];
         const info = activeInventoryName
           ? inventories.find((item) => item.name === activeInventoryName)
@@ -56,10 +69,11 @@ const InventoryTablePage = ({ inventoryName }) => {
           throw new Error(`No inventory configuration found for "${activeInventoryName || 'default'}".`);
         }
 
-        sheetRef.current = new InventorySheet(info);
+        const sheet = new InventorySheet(info);
+        sheetRef.current = sheet;
 
         const [entries, people] = await Promise.all([
-          sheetRef.current.load(token),
+          sheet.load(token),
           loadRoster(token).catch(() => []),
         ]);
 
@@ -93,12 +107,12 @@ const InventoryTablePage = ({ inventoryName }) => {
   const reloadInventory = async () => {
     const entries = await sheetRef.current.load(token);
     setData(entries);
-    setSelectedRowNumber((current) => (
-      entries.some((entry) => entry.rowNumber === current) ? current : null
+    setSelectedEntryId((current) => (
+      entries.some((entry) => entry.id === current) ? current : null
     ));
   };
 
-  const selectedEntry = data.find((entry) => entry.rowNumber === selectedRowNumber) || null;
+  const selectedEntry = data.find((entry) => entry.id === selectedEntryId) || null;
   const canCheckOut = selectedEntry?.status === STATUS_AVAILABLE;
   const canCheckIn = selectedEntry?.status === STATUS_IN_USE;
   const canRepair = selectedEntry?.status === STATUS_BROKEN;
@@ -381,10 +395,10 @@ const InventoryTablePage = ({ inventoryName }) => {
               <tr
                 key={row.id}
                 onClick={() => {
-                  setSelectedRowNumber(row.original.rowNumber);
+                  setSelectedEntryId(row.original.id);
                   setHistory(null);
                 }}
-                className={row.original.rowNumber === selectedRowNumber ? 'is-selected' : undefined}
+                className={row.original.id === selectedEntryId ? 'is-selected' : undefined}
                 style={{ cursor: 'pointer' }}
               >
                 {row.getVisibleCells().map((cell) => (

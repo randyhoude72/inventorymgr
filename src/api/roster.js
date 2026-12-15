@@ -1,4 +1,5 @@
 import { loadOrgInfo } from './orgInfo';
+import { fetchWithAccessToken, quoteSheetTabName } from './googleSheets';
 
 const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
@@ -19,12 +20,10 @@ export async function loadRoster(accessToken) {
 	}
 
 	const tabName = config.rosterTabName || 'Roster';
-	const range = `${tabName}!A:B`;
+	const range = `${quoteSheetTabName(tabName)}!A:B`;
 	const url = `${SHEETS_API_BASE}/${encodeURIComponent(config.rosterSheetId)}/values/${encodeURIComponent(range)}`;
 
-	const response = await fetch(url, {
-		headers: { Authorization: `Bearer ${accessToken}` },
-	});
+	const response = await fetchWithAccessToken(url, {}, accessToken);
 
 	if (!response.ok) {
 		const details = await response.text();

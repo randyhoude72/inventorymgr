@@ -20,6 +20,7 @@
 /customizations/favicon.ico
 /customizations/logo192.png
 /customizations/logo512.png
+/public/config
 
 # misc
 .DS_Store

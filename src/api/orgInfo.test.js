@@ -18,7 +18,7 @@ describe('loadOrgInfo', () => {
 
     expect(result).toEqual(mockConfig);
     expect(global.fetch).toHaveBeenCalledWith(
-      '/public/config/orgConfig.json',
+      '/config/orgConfig.json',
       { cache: 'no-cache' }
     );
   });

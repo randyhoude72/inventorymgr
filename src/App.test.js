@@ -1,5 +1,6 @@
 import React, { useContext } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { AUTH_UNAUTHORIZED_EVENT } from './api/googleSheets';
 import { AuthContext, AuthProvider } from './App';
 
 jest.mock('react-router-dom', () => ({}));
@@ -20,6 +21,7 @@ function SessionControls() {
         login('token');
         setUserProfile({ username: 'User' });
       }}>Sign in</button>
+      <button onClick={() => login('short-lived-token', 1)}>Sign in briefly</button>
       <button onClick={logout}>Sign out</button>
     </>
   );
@@ -56,6 +58,42 @@ test('user activity resets the inactivity deadline', () => {
   act(() => jest.advanceTimersByTime(HOUR - 1));
   expect(screen.getByText('Signed in')).toBeInTheDocument();
   act(() => jest.advanceTimersByTime(1));
+  expect(screen.getByText('Signed out')).toBeInTheDocument();
+});
+
+test('logs out when the OAuth token expires before the inactivity timeout', () => {
+  render(<AuthProvider><SessionControls /></AuthProvider>);
+  fireEvent.click(screen.getByText('Sign in briefly'));
+  expect(screen.getByText('Signed in')).toBeInTheDocument();
+
+  act(() => jest.advanceTimersByTime(1000));
+
+  expect(screen.getByText('Signed out')).toBeInTheDocument();
+});
+
+test('throttles cross-tab activity writes', () => {
+  render(<AuthProvider><SessionControls /></AuthProvider>);
+  fireEvent.click(screen.getByText('Sign in'));
+  const initialActivity = localStorage.getItem('lastActivity');
+
+  fireEvent.mouseMove(window);
+  expect(localStorage.getItem('lastActivity')).toBe(initialActivity);
+
+  act(() => jest.advanceTimersByTime(30 * 1000));
+  fireEvent.mouseMove(window);
+  expect(localStorage.getItem('lastActivity')).toBe(String(Date.now()));
+});
+
+test('logs out when the active token receives a 401 response', () => {
+  render(<AuthProvider><SessionControls /></AuthProvider>);
+  fireEvent.click(screen.getByText('Sign in'));
+
+  act(() => {
+    window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT, {
+      detail: { token: 'token' },
+    }));
+  });
+
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
 
