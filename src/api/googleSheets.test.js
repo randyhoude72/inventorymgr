@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { AUTH_UNAUTHORIZED_EVENT, fetchWithAccessToken, quoteSheetTabName } from './googleSheets';
 
 describe('Google Sheets helpers', () => {
@@ -7,8 +8,8 @@ describe('Google Sheets helpers', () => {
 
   test('emits an authorization event when Google returns 401', async () => {
     const originalFetch = global.fetch;
-    global.fetch = jest.fn().mockResolvedValue({ status: 401 });
-    const listener = jest.fn();
+    global.fetch = vi.fn().mockResolvedValue({ status: 401 });
+    const listener = vi.fn();
     window.addEventListener(AUTH_UNAUTHORIZED_EVENT, listener);
 
     try {

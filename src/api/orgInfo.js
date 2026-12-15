@@ -4,7 +4,7 @@ let orgInfoPromise = null;
 
 export function loadOrgInfo() {
 	if (!orgInfoPromise) {
-		const configUrl = `${process.env.PUBLIC_URL || ''}/config/orgConfig.json`;
+		const configUrl = `${import.meta.env.BASE_URL}config/orgConfig.json`;
 
 		orgInfoPromise = fetch(configUrl, { cache: 'no-cache' })
 			.then((response) => {

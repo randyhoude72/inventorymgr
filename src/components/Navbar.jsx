@@ -40,7 +40,7 @@ const Navbar = () => {
     return (
         <nav style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: '#333', color: 'white' }}>
             <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'white', textDecoration: 'none' }}>
-                <img src={`${process.env.PUBLIC_URL}/logo192.png`} alt="" style={{ height: '32px', width: '32px' }} />
+                <img src={`${import.meta.env.BASE_URL}logo192.png`} alt="" style={{ height: '32px', width: '32px' }} />
                 {organization ? `${organization.name} ${organization.location}` : ''}
             </Link>
 

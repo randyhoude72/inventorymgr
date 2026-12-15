@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { InventorySheet } from './inventorySheet';
 
 describe('InventorySheet', () => {
@@ -8,7 +9,7 @@ describe('InventorySheet', () => {
   });
 
   test('writes user-provided strings as raw values, not formulas', async () => {
-    global.fetch = jest.fn()
+    global.fetch = vi.fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
@@ -38,7 +39,7 @@ describe('InventorySheet', () => {
   });
 
   test('refuses to write when the entry status changed since it was loaded', async () => {
-    global.fetch = jest.fn()
+    global.fetch = vi.fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
@@ -76,9 +77,9 @@ describe('InventorySheet', () => {
       status: 'Available',
       who: '',
     };
-    const updateRowFields = jest.spyOn(sheet, 'updateRowFields').mockResolvedValue({});
-    jest.spyOn(sheet, 'load').mockResolvedValue([currentEntry]);
-    jest.spyOn(sheet, 'appendHistory').mockResolvedValue({});
+    const updateRowFields = vi.spyOn(sheet, 'updateRowFields').mockResolvedValue({});
+    vi.spyOn(sheet, 'load').mockResolvedValue([currentEntry]);
+    vi.spyOn(sheet, 'appendHistory').mockResolvedValue({});
 
     await sheet.checkOut(
       { ...currentEntry, rowNumber: 2 },

@@ -1,14 +1,15 @@
 import React, { useContext } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AUTH_UNAUTHORIZED_EVENT } from './api/googleSheets';
 import { AuthContext, AuthProvider } from './App';
 
-jest.mock('react-router-dom', () => ({}));
-jest.mock('./pages/LoginPage', () => () => null);
-jest.mock('./pages/LandingPage', () => () => null);
-jest.mock('./pages/InventoryTablePage', () => () => null);
-jest.mock('./pages/NotFoundPage', () => () => null);
-jest.mock('./components/Navbar', () => () => null);
+vi.mock('react-router-dom', () => ({}));
+vi.mock('./pages/LoginPage', () => ({ default: () => null }));
+vi.mock('./pages/LandingPage', () => ({ default: () => null }));
+vi.mock('./pages/InventoryTablePage', () => ({ default: () => null }));
+vi.mock('./pages/NotFoundPage', () => ({ default: () => null }));
+vi.mock('./components/Navbar', () => ({ default: () => null }));
 
 const HOUR = 60 * 60 * 1000;
 
@@ -29,21 +30,21 @@ function SessionControls() {
 
 beforeEach(() => {
   localStorage.clear();
-  jest.useFakeTimers();
-  jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
 });
 
 test('logs out after one hour of inactivity and clears session data', () => {
   render(<AuthProvider><SessionControls /></AuthProvider>);
   fireEvent.click(screen.getByText('Sign in'));
 
-  act(() => jest.advanceTimersByTime(HOUR - 1));
+  act(() => vi.advanceTimersByTime(HOUR - 1));
   expect(screen.getByText('Signed in')).toBeInTheDocument();
-  act(() => jest.advanceTimersByTime(1));
+  act(() => vi.advanceTimersByTime(1));
   expect(screen.getByText('Signed out')).toBeInTheDocument();
   expect(localStorage.getItem('authToken')).toBeNull();
   expect(localStorage.getItem('userProfile')).toBeNull();
@@ -53,11 +54,11 @@ test('logs out after one hour of inactivity and clears session data', () => {
 test('user activity resets the inactivity deadline', () => {
   render(<AuthProvider><SessionControls /></AuthProvider>);
   fireEvent.click(screen.getByText('Sign in'));
-  act(() => jest.advanceTimersByTime(HOUR - 1000));
+  act(() => vi.advanceTimersByTime(HOUR - 1000));
   fireEvent.keyDown(window, { key: 'a' });
-  act(() => jest.advanceTimersByTime(HOUR - 1));
+  act(() => vi.advanceTimersByTime(HOUR - 1));
   expect(screen.getByText('Signed in')).toBeInTheDocument();
-  act(() => jest.advanceTimersByTime(1));
+  act(() => vi.advanceTimersByTime(1));
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
 
@@ -66,7 +67,7 @@ test('logs out when the OAuth token expires before the inactivity timeout', () =
   fireEvent.click(screen.getByText('Sign in briefly'));
   expect(screen.getByText('Signed in')).toBeInTheDocument();
 
-  act(() => jest.advanceTimersByTime(1000));
+  act(() => vi.advanceTimersByTime(1000));
 
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
@@ -79,7 +80,7 @@ test('throttles cross-tab activity writes', () => {
   fireEvent.mouseMove(window);
   expect(localStorage.getItem('lastActivity')).toBe(initialActivity);
 
-  act(() => jest.advanceTimersByTime(30 * 1000));
+  act(() => vi.advanceTimersByTime(30 * 1000));
   fireEvent.mouseMove(window);
   expect(localStorage.getItem('lastActivity')).toBe(String(Date.now()));
 });
@@ -119,7 +120,7 @@ test('keeps OAuth credentials and profile data in memory only', () => {
 test('does not restore an in-memory session after a reload', () => {
   const { unmount } = render(<AuthProvider><SessionControls /></AuthProvider>);
   fireEvent.click(screen.getByText('Sign in'));
-  act(() => jest.advanceTimersByTime(HOUR - 1000));
+  act(() => vi.advanceTimersByTime(HOUR - 1000));
   unmount();
   render(<AuthProvider><SessionControls /></AuthProvider>);
   expect(screen.getByText('Signed out')).toBeInTheDocument();
@@ -128,7 +129,7 @@ test('does not restore an in-memory session after a reload', () => {
 test('checks elapsed time when a suspended tab becomes active', () => {
   render(<AuthProvider><SessionControls /></AuthProvider>);
   fireEvent.click(screen.getByText('Sign in'));
-  jest.setSystemTime(Date.now() + HOUR);
+  vi.setSystemTime(Date.now() + HOUR);
   fireEvent.focus(window);
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
@@ -136,7 +137,7 @@ test('checks elapsed time when a suspended tab becomes active', () => {
 test('activity after the deadline cannot revive a suspended session', () => {
   render(<AuthProvider><SessionControls /></AuthProvider>);
   fireEvent.click(screen.getByText('Sign in'));
-  jest.setSystemTime(Date.now() + HOUR);
+  vi.setSystemTime(Date.now() + HOUR);
   fireEvent.keyDown(window, { key: 'a' });
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
@@ -151,10 +152,10 @@ test('does not restore legacy tokens without activity data', () => {
 test('respects activity and logout in another tab', () => {
   render(<AuthProvider><SessionControls /></AuthProvider>);
   fireEvent.click(screen.getByText('Sign in'));
-  act(() => jest.advanceTimersByTime(HOUR - 1000));
+  act(() => vi.advanceTimersByTime(HOUR - 1000));
   localStorage.setItem('lastActivity', String(Date.now()));
   fireEvent(window, new StorageEvent('storage', { key: 'lastActivity' }));
-  act(() => jest.advanceTimersByTime(1000));
+  act(() => vi.advanceTimersByTime(1000));
   expect(screen.getByText('Signed in')).toBeInTheDocument();
   localStorage.removeItem('lastActivity');
   fireEvent(window, new StorageEvent('storage', { key: 'lastActivity' }));

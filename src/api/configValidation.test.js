@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { getSafeExternalUrl, getSafeIconClass } from './configValidation';
 
 describe('getSafeIconClass', () => {

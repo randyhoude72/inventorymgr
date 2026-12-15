@@ -1,13 +1,15 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
 describe('loadGoogleIdentity', () => {
   beforeEach(() => {
     delete window.google;
     document.querySelectorAll('script[src="https://accounts.google.com/gsi/client"]')
       .forEach((script) => script.remove());
-    jest.resetModules();
+    vi.resetModules();
   });
 
   test('shares one script load among concurrent callers', async () => {
-    const { loadGoogleIdentity: load } = require('./googleIdentity');
+    const { loadGoogleIdentity: load } = await import('./googleIdentity');
     const first = load();
     const second = load();
     const scripts = document.querySelectorAll('script[src="https://accounts.google.com/gsi/client"]');
