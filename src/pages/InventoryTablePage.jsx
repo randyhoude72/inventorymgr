@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import {
   flexRender,
   getCoreRowModel,
+  getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
 import {
@@ -14,26 +15,38 @@ import {
   STATUS_BROKEN,
   STATUS_IN_USE,
 } from '../api/inventorySheet';
-import { loadOrgInfo } from '../api/orgInfo';
 import { loadRoster } from '../api/roster';
 import { getSafeIconClass } from '../api/configValidation';
 import { AuthContext } from '../App';
+import { useOrgConfig } from '../context/OrgConfigContext';
 
 const InventoryTablePage = ({ inventoryName }) => {
   const params = useParams();
   const activeInventoryName = inventoryName || params.inventoryName;
   const { token, userProfile } = useContext(AuthContext);
-  const [inventoryInfo, setInventoryInfo] = useState(null);
+  const { orgInfo, isLoading: isConfigLoading, error: configError } = useOrgConfig();
+  const inventoryInfo = useMemo(() => {
+    const inventories = orgInfo?.inventory || [];
+    return (activeInventoryName
+      ? inventories.find((item) => item.name === activeInventoryName)
+      : inventories[0]) || null;
+  }, [activeInventoryName, orgInfo]);
   const [data, setData] = useState([]);
   const [roster, setRoster] = useState([]);
+  const [rosterError, setRosterError] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedEntryId, setSelectedEntryId] = useState(null);
   const [selectedRosterName, setSelectedRosterName] = useState('');
   const [checkInCondition, setCheckInCondition] = useState('');
+  const [brokenDescription, setBrokenDescription] = useState('');
+  const [repairResolution, setRepairResolution] = useState('');
+  const [isRepairFormOpen, setIsRepairFormOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [history, setHistory] = useState(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sorting, setSorting] = useState([]);
 
   const sheetRef = useRef(null);
   const authedUser = userProfile ? userProfile.username : 'Unknown user';
@@ -44,46 +57,55 @@ const InventoryTablePage = ({ inventoryName }) => {
     const initialize = async () => {
       setIsLoading(true);
       setError(null);
-      setInventoryInfo(null);
       setData([]);
       setRoster([]);
+      setRosterError(null);
       setSelectedEntryId(null);
       setSelectedRosterName('');
       setCheckInCondition('');
+      setBrokenDescription('');
+      setRepairResolution('');
+      setIsRepairFormOpen(false);
       setHistory(null);
       setIsLoadingHistory(false);
+      setStatusFilter('all');
+      setSorting([]);
       sheetRef.current = null;
 
+      if (isConfigLoading) {
+        return;
+      }
+
       try {
-        const config = await loadOrgInfo();
-        if (!isMounted) {
-          return;
+        if (configError) {
+          throw configError;
         }
 
-        const inventories = config.inventory || [];
-        const info = activeInventoryName
-          ? inventories.find((item) => item.name === activeInventoryName)
-          : inventories[0];
-
-        if (!info) {
+        if (!orgInfo) {
+          throw new Error('Organization configuration is unavailable.');
+        }
+        if (!inventoryInfo) {
           throw new Error(`No inventory configuration found for "${activeInventoryName || 'default'}".`);
         }
 
-        const sheet = new InventorySheet(info);
+        const sheet = new InventorySheet(inventoryInfo);
         sheetRef.current = sheet;
 
-        const [entries, people] = await Promise.all([
+        const rosterPromise = loadRoster(token)
+          .then((people) => ({ people, error: null }))
+          .catch((rosterLoadError) => ({ people: [], error: rosterLoadError }));
+        const [entries, rosterResult] = await Promise.all([
           sheet.load(token),
-          loadRoster(token).catch(() => []),
+          rosterPromise,
         ]);
 
         if (!isMounted) {
           return;
         }
 
-        setInventoryInfo(info);
         setData(entries);
-        setRoster(people);
+        setRoster(rosterResult.people);
+        setRosterError(rosterResult.error);
       } catch (err) {
         console.error('Error fetching inventory:', err);
 
@@ -102,7 +124,7 @@ const InventoryTablePage = ({ inventoryName }) => {
     return () => {
       isMounted = false;
     };
-  }, [activeInventoryName, token]);
+  }, [activeInventoryName, configError, inventoryInfo, isConfigLoading, orgInfo, token]);
 
   const reloadInventory = async () => {
     const entries = await sheetRef.current.load(token);
@@ -117,6 +139,17 @@ const InventoryTablePage = ({ inventoryName }) => {
   const canCheckIn = selectedEntry?.status === STATUS_IN_USE;
   const canRepair = selectedEntry?.status === STATUS_BROKEN;
   const inventoryIconClass = getSafeIconClass(inventoryInfo?.icon);
+
+  const handleSelectEntry = (entry) => {
+    if (entry.id !== selectedEntryId) {
+      setCheckInCondition('');
+      setBrokenDescription('');
+      setRepairResolution('');
+      setIsRepairFormOpen(false);
+    }
+    setSelectedEntryId(entry.id);
+    setHistory(null);
+  };
 
   const handleCheckOut = async () => {
     if (!selectedEntry) {
@@ -147,14 +180,9 @@ const InventoryTablePage = ({ inventoryName }) => {
       return;
     }
 
-    let brokenDescription;
-
-    if (checkInCondition === CONDITION_BROKEN) {
-      brokenDescription = window.prompt('Describe how the item is broken:');
-
-      if (!brokenDescription) {
-        return;
-      }
+    if (checkInCondition === CONDITION_BROKEN && !brokenDescription.trim()) {
+      setError('Describe the damage before checking in a broken item.');
+      return;
     }
 
     setIsUpdating(true);
@@ -163,11 +191,16 @@ const InventoryTablePage = ({ inventoryName }) => {
     try {
       await sheetRef.current.checkIn(
         selectedEntry,
-        { condition: checkInCondition, checkedInBy: authedUser, brokenDescription },
+        {
+          condition: checkInCondition,
+          checkedInBy: authedUser,
+          brokenDescription: brokenDescription.trim(),
+        },
         token,
       );
       await reloadInventory();
       setCheckInCondition('');
+      setBrokenDescription('');
     } catch (err) {
       console.error('Error checking in inventory entry:', err);
       setError(err.message || 'Failed to check in the selected entry.');
@@ -176,14 +209,25 @@ const InventoryTablePage = ({ inventoryName }) => {
     }
   };
 
-  const handleRepair = async () => {
+  const handleRepair = () => {
     if (!selectedEntry) {
       return;
     }
 
-    const resolution = window.prompt('Describe how the item was repaired:');
+    setRepairResolution('');
+    setIsRepairFormOpen(true);
+    setError(null);
+  };
 
+  const handleSubmitRepair = async (event) => {
+    event.preventDefault();
+    if (!selectedEntry) {
+      return;
+    }
+
+    const resolution = repairResolution.trim();
     if (!resolution) {
+      setError('Describe the repair before returning the item to service.');
       return;
     }
 
@@ -197,6 +241,8 @@ const InventoryTablePage = ({ inventoryName }) => {
         token,
       );
       await reloadInventory();
+      setRepairResolution('');
+      setIsRepairFormOpen(false);
     } catch (err) {
       console.error('Error repairing inventory entry:', err);
       setError(err.message || 'Failed to repair the selected entry.');
@@ -225,6 +271,21 @@ const InventoryTablePage = ({ inventoryName }) => {
 
   const columns = useMemo(() => [
     {
+      id: 'selection',
+      header: 'Select',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <input
+          type="radio"
+          name="selected-inventory-entry"
+          aria-label={`Select item ${row.original.id} - ${row.original.description}`}
+          checked={row.original.id === selectedEntryId}
+          disabled={!row.original.id}
+          onChange={() => handleSelectEntry(row.original)}
+        />
+      ),
+    },
+    {
       header: 'ID',
       accessorKey: 'id',
     },
@@ -248,12 +309,23 @@ const InventoryTablePage = ({ inventoryName }) => {
       header: 'Notes',
       accessorKey: 'notes',
     }
-  ], []);
+  ], [selectedEntryId]);
+
+  const filteredData = useMemo(
+    () => (statusFilter === 'all'
+      ? data
+      : data.filter((entry) => entry.status === statusFilter)),
+    [data, statusFilter],
+  );
 
   const table = useReactTable({
-    data,
+    data: filteredData,
     columns,
+    state: { sorting },
+    onSortingChange: setSorting,
+    getRowId: (entry) => entry.id,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
   });
 
   if (isLoading) {
@@ -261,7 +333,7 @@ const InventoryTablePage = ({ inventoryName }) => {
   }
 
   if (error && !inventoryInfo) {
-    return <div className="page-content" style={{ color: 'red' }}>Error: {error}</div>;
+    return <div className="page-content" role="alert">Error: {error}</div>;
   }
 
   return (
@@ -275,7 +347,30 @@ const InventoryTablePage = ({ inventoryName }) => {
       </h1>
       <h3>Location: {inventoryInfo.location}</h3>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && <p role="alert">{error}</p>}
+      {rosterError && (
+        <p role="status">
+          The roster could not be loaded. Checkout is unavailable: {rosterError.message}
+        </p>
+      )}
+
+      <div>
+        <label htmlFor="status-filter">Filter inventory by status:</label>
+        <select
+          id="status-filter"
+          value={statusFilter}
+          onChange={(event) => {
+            setStatusFilter(event.target.value);
+            setSelectedEntryId(null);
+            setHistory(null);
+          }}
+        >
+          <option value="all">All statuses</option>
+          <option value={STATUS_AVAILABLE}>{STATUS_AVAILABLE}</option>
+          <option value={STATUS_IN_USE}>{STATUS_IN_USE}</option>
+          <option value={STATUS_BROKEN}>{STATUS_BROKEN}</option>
+        </select>
+      </div>
 
       <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap' }}>
         {selectedEntry && (
@@ -288,15 +383,17 @@ const InventoryTablePage = ({ inventoryName }) => {
           <button
             type="button"
             onClick={handleCheckOut}
-            disabled={!canCheckOut || !selectedRosterName || isUpdating}
+            disabled={!canCheckOut || !selectedRosterName || !!rosterError || isUpdating}
           >
              Checkout
           </button>
 
+          <label htmlFor="roster-member-select">Roster member:</label>
           <select
+            id="roster-member-select"
             value={selectedRosterName}
             onChange={(event) => setSelectedRosterName(event.target.value)}
-            disabled={!canCheckOut || isUpdating}
+            disabled={!canCheckOut || !!rosterError || isUpdating}
           >
             <option value="">Select a roster member...</option>
             {roster.map((person) => (
@@ -311,13 +408,23 @@ const InventoryTablePage = ({ inventoryName }) => {
           <button
             type="button"
             onClick={handleCheckIn}
-            disabled={!canCheckIn || !checkInCondition || isUpdating}
+            disabled={
+              !canCheckIn ||
+              !checkInCondition ||
+              (checkInCondition === CONDITION_BROKEN && !brokenDescription.trim()) ||
+              isUpdating
+            }
           >
              Checkin
           </button>
+          <label htmlFor="check-in-condition">Condition:</label>
           <select
+            id="check-in-condition"
             value={checkInCondition}
-            onChange={(event) => setCheckInCondition(event.target.value)}
+            onChange={(event) => {
+              setCheckInCondition(event.target.value);
+              setBrokenDescription('');
+            }}
             disabled={!canCheckIn || isUpdating}
           >
             <option value="">Select a condition...</option>
@@ -325,15 +432,52 @@ const InventoryTablePage = ({ inventoryName }) => {
             <option value={CONDITION_BROKEN}>{CONDITION_BROKEN}</option>
           </select>
         </div>
+        {canCheckIn && checkInCondition === CONDITION_BROKEN && (
+          <div>
+            <label htmlFor="broken-description">Describe the damage:</label>
+            <textarea
+              id="broken-description"
+              value={brokenDescription}
+              onChange={(event) => setBrokenDescription(event.target.value)}
+              required
+              disabled={isUpdating}
+            />
+          </div>
+        )}
         <div id="repair-container" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}>
           <button
             type="button"
             onClick={handleRepair}
-            disabled={!canRepair || isUpdating}
+            disabled={!canRepair || isRepairFormOpen || isUpdating}
           >
             Repair
           </button>
         </div>
+        {canRepair && isRepairFormOpen && (
+          <form onSubmit={handleSubmitRepair}>
+            <label htmlFor="repair-resolution">Describe the repair:</label>
+            <textarea
+              id="repair-resolution"
+              value={repairResolution}
+              onChange={(event) => setRepairResolution(event.target.value)}
+              required
+              disabled={isUpdating}
+            />
+            <button type="submit" disabled={!repairResolution.trim() || isUpdating}>
+              Save repair
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsRepairFormOpen(false);
+                setRepairResolution('');
+              }}
+              disabled={isUpdating}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
 
         <div id="history-container" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}>
           <button
@@ -352,11 +496,11 @@ const InventoryTablePage = ({ inventoryName }) => {
           {history.length === 0 ? (
             <p>No history recorded for this entry yet.</p>
           ) : (
-            <table className="inventory-table">
+            <table className="inventory-table" aria-label="Selected inventory item history">
               <thead>
                 <tr>
                   {HISTORY_HEADERS.map((header) => (
-                    <th key={header}>{header}</th>
+                    <th key={header} scope="col">{header}</th>
                   ))}
                 </tr>
               </thead>
@@ -376,29 +520,52 @@ const InventoryTablePage = ({ inventoryName }) => {
       )}
 
       <div className="table-scroll">
-        <table className="inventory-table">
+        <table className="inventory-table" aria-label={`${inventoryInfo.name} inventory`}>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  <th
+                    key={header.id}
+                    scope="col"
+                    aria-sort={
+                      header.column.getIsSorted() === 'asc'
+                        ? 'ascending'
+                        : header.column.getIsSorted() === 'desc'
+                          ? 'descending'
+                          : undefined
+                    }
+                  >
+                    {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                      <button
+                        type="button"
+                        onClick={header.column.getToggleSortingHandler()}
+                        aria-label={`Sort by ${header.column.columnDef.header}`}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        {header.column.getIsSorted() === 'asc'
+                          ? ' (ascending)'
+                          : header.column.getIsSorted() === 'desc'
+                            ? ' (descending)'
+                            : ''}
+                      </button>
+                    ) : flexRender(header.column.columnDef.header, header.getContext())}
                   </th>
                 ))}
               </tr>
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.map((row) => (
+            {table.getRowModel().rows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length}>No inventory entries match this filter.</td>
+              </tr>
+            ) : table.getRowModel().rows.map((row) => (
               <tr
                 key={row.id}
-                onClick={() => {
-                  setSelectedEntryId(row.original.id);
-                  setHistory(null);
-                }}
+                onClick={() => handleSelectEntry(row.original)}
                 className={row.original.id === selectedEntryId ? 'is-selected' : undefined}
+                aria-selected={row.original.id === selectedEntryId}
                 style={{ cursor: 'pointer' }}
               >
                 {row.getVisibleCells().map((cell) => (

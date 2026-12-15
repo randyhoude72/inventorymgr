@@ -1,12 +1,11 @@
-// src/components/Navbar.jsx
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { loadOrgInfo } from '../api/orgInfo';
 import { getSafeIconClass } from '../api/configValidation';
 import { AuthContext } from '../App';
+import { useOrgConfig } from '../context/OrgConfigContext';
 
 const Navbar = () => {
-    const [organization, setOrganization] = useState(null);
+    const { orgInfo, isLoading: isOrgConfigLoading, error: orgConfigError } = useOrgConfig();
     const { isAuthenticated, logout, userProfile } = useContext(AuthContext);
     const navigate = useNavigate();
     const { pathname } = useLocation();
@@ -15,10 +14,6 @@ const Navbar = () => {
     const activeInventory = pathname.startsWith('/inventory/')
         ? decodeURIComponent(pathname.slice('/inventory/'.length))
         : '';
-
-    useEffect(() => {
-        loadOrgInfo().then(setOrganization).catch(console.error);
-    }, []);
 
     const handleLogout = () => {
         logout();
@@ -33,7 +28,7 @@ const Navbar = () => {
         }
     };
 
-    const inventories = organization?.inventory || [];
+    const inventories = orgInfo?.inventory || [];
     const selectedInventory = inventories.find((item) => item.name === activeInventory);
     const selectedInventoryIcon = getSafeIconClass(selectedInventory?.icon);
 
@@ -41,8 +36,18 @@ const Navbar = () => {
         <nav style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: '#333', color: 'white' }}>
             <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'white', textDecoration: 'none' }}>
                 <img src={`${import.meta.env.BASE_URL}logo192.png`} alt="" style={{ height: '32px', width: '32px' }} />
-                {organization ? `${organization.name} ${organization.location}` : ''}
+                {orgConfigError
+                    ? 'Organization configuration unavailable'
+                    : isOrgConfigLoading
+                        ? 'Loading organization...'
+                        : orgInfo
+                            ? `${orgInfo.name} ${orgInfo.location}`
+                            : ''}
             </Link>
+
+            {orgConfigError && (
+                <span role="alert">Organization configuration could not be loaded.</span>
+            )}
 
             {isAuthenticated ? (
                 <>

@@ -1,5 +1,3 @@
-export let orgInfo = null;
-
 let orgInfoPromise = null;
 
 export function loadOrgInfo() {
@@ -15,7 +13,6 @@ export function loadOrgInfo() {
 				return response.json();
 			})
 			.then((config) => {
-				orgInfo = config;
 				return config;
 			})
 			.catch((error) => {

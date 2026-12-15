@@ -2,8 +2,8 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import { INVENTORY_SCOPE } from '../api/inventorySheet';
 import { fetchWithAccessToken } from '../api/googleSheets';
 import { loadGoogleIdentity } from '../api/googleIdentity';
-import { loadOrgInfo } from '../api/orgInfo';
 import { AuthContext } from '../App';
+import { useOrgConfig } from '../context/OrgConfigContext';
 
 export default function GoogleLoginButton() {
   // Use a ref to store the token client instance across renders
@@ -11,6 +11,7 @@ export default function GoogleLoginButton() {
   const [isSdkReady, setIsSdkReady] = useState(false);
   const [sdkError, setSdkError] = useState(null);
   const { login, setUserProfile, token } = useContext(AuthContext);
+  const { orgInfo, isLoading: isConfigLoading, error: configError } = useOrgConfig();
   const loginRef = useRef(login);
   const setUserProfileRef = useRef(setUserProfile);
   const accessTokenRef = useRef(token);
@@ -22,21 +23,27 @@ export default function GoogleLoginButton() {
   useEffect(() => {
     let isMounted = true;
 
-    loadOrgInfo()
-      .then((config) => {
-        if (!config.clientId) {
-          throw new Error('Organization configuration does not include a Google client ID.');
-        }
+    if (isConfigLoading || configError || !orgInfo) {
+      return () => {
+        isMounted = false;
+      };
+    }
 
-        return loadGoogleIdentity().then((google) => ({ config, google }));
-      })
-      .then(({ config, google }) => {
+    if (!orgInfo.clientId) {
+      setSdkError('Organization configuration does not include a Google client ID.');
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    loadGoogleIdentity()
+      .then((google) => {
         if (!isMounted) {
           return;
         }
 
         tokenClientRef.current = google.accounts.oauth2.initTokenClient({
-          client_id: config.clientId,
+          client_id: orgInfo.clientId,
           scope: `https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email ${INVENTORY_SCOPE}`,
           callback: (tokenResponse) => {
             if (tokenResponse?.error) {
@@ -71,7 +78,7 @@ export default function GoogleLoginButton() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [configError, isConfigLoading, orgInfo]);
 
   // 3. Handle user profile fetching
   const handleFetchUserData = async (accessToken) => {
@@ -108,7 +115,11 @@ export default function GoogleLoginButton() {
      <div style={styles.container}>
        <div className="card" style={styles.card}>
          <button onClick={loginGoogleUser} disabled={!isSdkReady}>Login with Google</button>
-         {sdkError && <p style={styles.error}>{sdkError}</p>}
+         {(configError || sdkError) && (
+           <p role="alert" style={styles.error}>
+             {configError?.message || sdkError}
+           </p>
+         )}
        </div>
     </div>
   );

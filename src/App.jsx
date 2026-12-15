@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AUTH_UNAUTHORIZED_EVENT } from './api/googleSheets';
+import { OrgConfigProvider } from './context/OrgConfigContext';
 // Import your components/pages
 import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
@@ -132,10 +133,11 @@ export const AuthProvider = ({ children }) => {
 // --- Protected Route Component (The Gatekeeper) ---
 const ProtectedRoute = ({ element }) => {
     const { isAuthenticated } = useContext(AuthContext);
+    const location = useLocation();
 
     // If not authenticated, redirect them to the login page
     if (!isAuthenticated) {
-        return <Navigate to="/login" />;
+        return <Navigate to="/login" replace state={{ from: location }} />;
     }
 
     // Otherwise, render the intended element
@@ -145,28 +147,22 @@ const ProtectedRoute = ({ element }) => {
 
 function App() {
   return (
-    <AuthProvider>
-      {/* Use BrowserRouter to enable routing */}
-      <BrowserRouter>
-        <Navbar /> {/* Navbar is visible on all pages */}
-        <Routes>
-          {/* Public Route: Accessible by anyone */}
-          <Route path="/login" element={<LoginPage />} /> 
-
-          {/* One page per entry in orgInfo.inventory */}
-          <Route
-            path="/inventory/:inventoryName"
-            element={<ProtectedRoute element={<InventoryTablePage />} />}
-          />
-
-          {/* Default/Home Route */}
-          <Route path="/" element={<LandingPage />} />
-
-          <Route path="*" element={<NotFoundPage />} />
-
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <OrgConfigProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Navbar />
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/inventory/:inventoryName"
+              element={<ProtectedRoute element={<InventoryTablePage />} />}
+            />
+            <Route path="/" element={<LandingPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </OrgConfigProvider>
   );
 }
 

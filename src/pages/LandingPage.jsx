@@ -1,34 +1,16 @@
 // src/pages/LandingPage.jsx
-import React, { useEffect, useState } from 'react';
-import { loadOrgInfo } from '../api/orgInfo';
+import React from 'react';
 import { getSafeExternalUrl } from '../api/configValidation';
+import { useOrgConfig } from '../context/OrgConfigContext';
 
 const LandingPage = () => {
-    const [orgInfo, setOrgInfo] = useState(null);
-    const [error, setError] = useState(null);
-
-    useEffect(() => {
-        let isMounted = true;
-
-        loadOrgInfo()
-            .then((config) => {
-                if (isMounted) setOrgInfo(config);
-            })
-            .catch((err) => {
-                console.error('Failed to load organization configuration:', err);
-                if (isMounted) setError('Unable to load organization information.');
-            });
-
-        return () => {
-            isMounted = false;
-        };
-    }, []);
+    const { orgInfo, isLoading, error } = useOrgConfig();
 
     if (error) {
-        return <div className="page-content" style={{ color: 'red' }}>Error: {error}</div>;
+        return <div className="page-content" role="alert">Unable to load organization information.</div>;
     }
 
-    if (!orgInfo) {
+    if (isLoading || !orgInfo) {
         return <div className="page-content">Loading...</div>;
     }
 
