@@ -17,7 +17,7 @@ function assertConfigExists() {
   if (!fs.existsSync(configFile)) {
     throw new Error(
       `Missing required file: ${configFile}\n` +
-      `Copy customizations/orgConfig.json.example to customizations/orgConfig.json and fill in your organization's values.`
+        `Copy customizations/orgConfig.json.example to customizations/orgConfig.json and fill in your organization's values.`,
     );
   }
 }

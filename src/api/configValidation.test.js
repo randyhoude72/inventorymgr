@@ -21,13 +21,13 @@ describe('getSafeExternalUrl', () => {
     'accepts HTTP(S) URL %s',
     (value) => {
       expect(getSafeExternalUrl(value)).toBe(new URL(value).href);
-    }
+    },
   );
 
   test.each(['javascript:alert(1)', 'data:text/html,hi', 'not a URL'])(
     'rejects unsafe or invalid URL %s',
     (value) => {
       expect(getSafeExternalUrl(value)).toBeNull();
-    }
+    },
   );
 });

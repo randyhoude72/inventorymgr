@@ -11,13 +11,15 @@ const mocks = vi.hoisted(() => ({
   checkIn: vi.fn(),
   repair: vi.fn(),
   orgInfo: {
-    inventory: [{
-      name: 'Tent',
-      namePlural: 'Tents',
-      sheetId: 'sheet-id',
-      tabName: 'Inventory',
-      location: 'Storage',
-    }],
+    inventory: [
+      {
+        name: 'Tent',
+        namePlural: 'Tents',
+        sheetId: 'sheet-id',
+        tabName: 'Inventory',
+        location: 'Storage',
+      },
+    ],
   },
 }));
 
@@ -51,9 +53,33 @@ vi.mock('../context/OrgConfigContext', () => ({
 }));
 
 const entries = [
-  { rowNumber: 2, id: 'T1', description: 'Z tent', status: 'Available', who: '', date: '', notes: '' },
-  { rowNumber: 3, id: 'T2', description: 'A tent', status: 'Broken', who: 'Member', date: '', notes: '' },
-  { rowNumber: 4, id: 'T3', description: 'Used tent', status: 'In Use', who: 'Member', date: '', notes: '' },
+  {
+    rowNumber: 2,
+    id: 'T1',
+    description: 'Z tent',
+    status: 'Available',
+    who: '',
+    date: '',
+    notes: '',
+  },
+  {
+    rowNumber: 3,
+    id: 'T2',
+    description: 'A tent',
+    status: 'Broken',
+    who: 'Member',
+    date: '',
+    notes: '',
+  },
+  {
+    rowNumber: 4,
+    id: 'T3',
+    description: 'Used tent',
+    status: 'In Use',
+    who: 'Member',
+    date: '',
+    notes: '',
+  },
 ];
 
 function renderInventoryPage() {

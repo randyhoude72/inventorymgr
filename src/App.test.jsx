@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import { useContext } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AUTH_UNAUTHORIZED_EVENT } from './api/googleSheets';
@@ -18,10 +18,14 @@ function SessionControls() {
   return (
     <>
       <div>{isAuthenticated ? 'Signed in' : 'Signed out'}</div>
-      <button onClick={() => {
-        login('token');
-        setUserProfile({ username: 'User' });
-      }}>Sign in</button>
+      <button
+        onClick={() => {
+          login('token');
+          setUserProfile({ username: 'User' });
+        }}
+      >
+        Sign in
+      </button>
       <button onClick={() => login('short-lived-token', 1)}>Sign in briefly</button>
       <button onClick={logout}>Sign out</button>
     </>
@@ -39,7 +43,11 @@ afterEach(() => {
 });
 
 test('logs out after one hour of inactivity and clears session data', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
 
   act(() => vi.advanceTimersByTime(HOUR - 1));
@@ -52,7 +60,11 @@ test('logs out after one hour of inactivity and clears session data', () => {
 });
 
 test('user activity resets the inactivity deadline', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
   act(() => vi.advanceTimersByTime(HOUR - 1000));
   fireEvent.keyDown(window, { key: 'a' });
@@ -63,7 +75,11 @@ test('user activity resets the inactivity deadline', () => {
 });
 
 test('logs out when the OAuth token expires before the inactivity timeout', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in briefly'));
   expect(screen.getByText('Signed in')).toBeInTheDocument();
 
@@ -73,7 +89,11 @@ test('logs out when the OAuth token expires before the inactivity timeout', () =
 });
 
 test('throttles cross-tab activity writes', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
   const initialActivity = localStorage.getItem('lastActivity');
 
@@ -86,13 +106,19 @@ test('throttles cross-tab activity writes', () => {
 });
 
 test('logs out when the active token receives a 401 response', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
 
   act(() => {
-    window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT, {
-      detail: { token: 'token' },
-    }));
+    window.dispatchEvent(
+      new CustomEvent(AUTH_UNAUTHORIZED_EVENT, {
+        detail: { token: 'token' },
+      }),
+    );
   });
 
   expect(screen.getByText('Signed out')).toBeInTheDocument();
@@ -102,14 +128,22 @@ test('does not restore credentials persisted by an older version', () => {
   localStorage.setItem('authToken', 'token');
   localStorage.setItem('userProfile', JSON.stringify({ username: 'User' }));
   localStorage.setItem('lastActivity', String(Date.now() - HOUR));
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   expect(screen.getByText('Signed out')).toBeInTheDocument();
   expect(localStorage.getItem('authToken')).toBeNull();
   expect(localStorage.getItem('userProfile')).toBeNull();
 });
 
 test('keeps OAuth credentials and profile data in memory only', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
 
   expect(screen.getByText('Signed in')).toBeInTheDocument();
@@ -118,16 +152,28 @@ test('keeps OAuth credentials and profile data in memory only', () => {
 });
 
 test('does not restore an in-memory session after a reload', () => {
-  const { unmount } = render(<AuthProvider><SessionControls /></AuthProvider>);
+  const { unmount } = render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
   act(() => vi.advanceTimersByTime(HOUR - 1000));
   unmount();
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   expect(screen.getByText('Signed out')).toBeInTheDocument();
 });
 
 test('checks elapsed time when a suspended tab becomes active', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
   vi.setSystemTime(Date.now() + HOUR);
   fireEvent.focus(window);
@@ -135,7 +181,11 @@ test('checks elapsed time when a suspended tab becomes active', () => {
 });
 
 test('activity after the deadline cannot revive a suspended session', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
   vi.setSystemTime(Date.now() + HOUR);
   fireEvent.keyDown(window, { key: 'a' });
@@ -144,13 +194,21 @@ test('activity after the deadline cannot revive a suspended session', () => {
 
 test('does not restore legacy tokens without activity data', () => {
   localStorage.setItem('authToken', 'token');
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   expect(screen.getByText('Signed out')).toBeInTheDocument();
   expect(localStorage.getItem('authToken')).toBeNull();
 });
 
 test('respects activity and logout in another tab', () => {
-  render(<AuthProvider><SessionControls /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionControls />
+    </AuthProvider>,
+  );
   fireEvent.click(screen.getByText('Sign in'));
   act(() => vi.advanceTimersByTime(HOUR - 1000));
   localStorage.setItem('lastActivity', String(Date.now()));

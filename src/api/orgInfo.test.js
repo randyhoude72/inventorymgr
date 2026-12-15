@@ -19,15 +19,13 @@ describe('loadOrgInfo', () => {
     const result = await loadOrgInfo();
 
     expect(result).toEqual(mockConfig);
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/config/orgConfig.json',
-      { cache: 'no-cache' }
-    );
+    expect(global.fetch).toHaveBeenCalledWith('/config/orgConfig.json', { cache: 'no-cache' });
   });
 
   test('clears cached promise on failure so subsequent calls retry', async () => {
     const mockConfig = { name: 'Troop 323' };
-    global.fetch = vi.fn()
+    global.fetch = vi
+      .fn()
       .mockResolvedValueOnce({ ok: false, status: 500 })
       .mockResolvedValueOnce({ ok: true, json: async () => mockConfig });
 

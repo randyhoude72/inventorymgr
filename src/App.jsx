@@ -7,7 +7,7 @@ import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
 import InventoryTablePage from './pages/InventoryTablePage';
 import NotFoundPage from './pages/NotFoundPage';
-import Navbar from './components/Navbar'; 
+import Navbar from './components/Navbar';
 
 // --- Context for Global State Management ---
 export const AuthContext = React.createContext();
@@ -57,8 +57,11 @@ export const AuthProvider = ({ children }) => {
     const recordActivity = () => {
       const now = Date.now();
       const lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
-      if (!lastActivity || now - lastActivity >= INACTIVITY_TIMEOUT ||
-          (tokenExpiresAt && now >= tokenExpiresAt)) {
+      if (
+        !lastActivity ||
+        now - lastActivity >= INACTIVITY_TIMEOUT ||
+        (tokenExpiresAt && now >= tokenExpiresAt)
+      ) {
         logout();
         return;
       }
@@ -76,7 +79,9 @@ export const AuthProvider = ({ children }) => {
       }
     };
     const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart'];
-    activityEvents.forEach((event) => window.addEventListener(event, recordActivity, { passive: true }));
+    activityEvents.forEach((event) =>
+      window.addEventListener(event, recordActivity, { passive: true }),
+    );
     window.addEventListener('focus', checkInactivity);
     document.addEventListener('visibilitychange', checkInactivity);
     window.addEventListener('storage', handleStorage);
@@ -102,48 +107,43 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
   }, [logout]);
 
-  const value = useMemo(() => ({
-    isAuthenticated: !!token,
-    token,
-    userProfile,
-    login: (newToken, expiresInSeconds) => {
-      localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()));
-      setToken(newToken);
-      const expiresIn = Number(expiresInSeconds);
-      setTokenExpiresAt(
-        Number.isFinite(expiresIn) && expiresIn > 0
-          ? Date.now() + expiresIn * 1000
-          : null,
-      );
-    },
-    setUserProfile: (profile) => {
-      setUserProfile(profile);
-    },
-    logout,
-  }), [token, userProfile, logout]);
+  const value = useMemo(
+    () => ({
+      isAuthenticated: !!token,
+      token,
+      userProfile,
+      login: (newToken, expiresInSeconds) => {
+        localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()));
+        setToken(newToken);
+        const expiresIn = Number(expiresInSeconds);
+        setTokenExpiresAt(
+          Number.isFinite(expiresIn) && expiresIn > 0 ? Date.now() + expiresIn * 1000 : null,
+        );
+      },
+      setUserProfile: (profile) => {
+        setUserProfile(profile);
+      },
+      logout,
+    }),
+    [token, userProfile, logout],
+  );
 
-    return (
-        <AuthContext.Provider value={value}>
-            {children}
-        </AuthContext.Provider>
-    );
-}
-
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
 
 // --- Protected Route Component (The Gatekeeper) ---
 const ProtectedRoute = ({ element }) => {
-    const { isAuthenticated } = useContext(AuthContext);
-    const location = useLocation();
+  const { isAuthenticated } = useContext(AuthContext);
+  const location = useLocation();
 
-    // If not authenticated, redirect them to the login page
-    if (!isAuthenticated) {
-        return <Navigate to="/login" replace state={{ from: location }} />;
-    }
+  // If not authenticated, redirect them to the login page
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
 
-    // Otherwise, render the intended element
-    return element; 
+  // Otherwise, render the intended element
+  return element;
 };
-
 
 function App() {
   return (

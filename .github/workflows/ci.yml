@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Provide example organization config
+        run: cp customizations/orgConfig.json.example customizations/orgConfig.json
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

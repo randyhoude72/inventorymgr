@@ -15,7 +15,7 @@ describe('Google Sheets helpers', () => {
     try {
       await fetchWithAccessToken('/api', {}, 'expired-token');
       expect(listener).toHaveBeenCalledWith(
-        expect.objectContaining({ detail: { token: 'expired-token' } })
+        expect.objectContaining({ detail: { token: 'expired-token' } }),
       );
     } finally {
       window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, listener);

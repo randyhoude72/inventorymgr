@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   flexRender,
@@ -27,9 +27,11 @@ const InventoryTablePage = ({ inventoryName }) => {
   const { orgInfo, isLoading: isConfigLoading, error: configError } = useOrgConfig();
   const inventoryInfo = useMemo(() => {
     const inventories = orgInfo?.inventory || [];
-    return (activeInventoryName
-      ? inventories.find((item) => item.name === activeInventoryName)
-      : inventories[0]) || null;
+    return (
+      (activeInventoryName
+        ? inventories.find((item) => item.name === activeInventoryName)
+        : inventories[0]) || null
+    );
   }, [activeInventoryName, orgInfo]);
   const [data, setData] = useState([]);
   const [roster, setRoster] = useState([]);
@@ -85,7 +87,9 @@ const InventoryTablePage = ({ inventoryName }) => {
           throw new Error('Organization configuration is unavailable.');
         }
         if (!inventoryInfo) {
-          throw new Error(`No inventory configuration found for "${activeInventoryName || 'default'}".`);
+          throw new Error(
+            `No inventory configuration found for "${activeInventoryName || 'default'}".`,
+          );
         }
 
         const sheet = new InventorySheet(inventoryInfo);
@@ -94,10 +98,7 @@ const InventoryTablePage = ({ inventoryName }) => {
         const rosterPromise = loadRoster(token)
           .then((people) => ({ people, error: null }))
           .catch((rosterLoadError) => ({ people: [], error: rosterLoadError }));
-        const [entries, rosterResult] = await Promise.all([
-          sheet.load(token),
-          rosterPromise,
-        ]);
+        const [entries, rosterResult] = await Promise.all([sheet.load(token), rosterPromise]);
 
         if (!isMounted) {
           return;
@@ -129,9 +130,9 @@ const InventoryTablePage = ({ inventoryName }) => {
   const reloadInventory = async () => {
     const entries = await sheetRef.current.load(token);
     setData(entries);
-    setSelectedEntryId((current) => (
-      entries.some((entry) => entry.id === current) ? current : null
-    ));
+    setSelectedEntryId((current) =>
+      entries.some((entry) => entry.id === current) ? current : null,
+    );
   };
 
   const selectedEntry = data.find((entry) => entry.id === selectedEntryId) || null;
@@ -140,16 +141,19 @@ const InventoryTablePage = ({ inventoryName }) => {
   const canRepair = selectedEntry?.status === STATUS_BROKEN;
   const inventoryIconClass = getSafeIconClass(inventoryInfo?.icon);
 
-  const handleSelectEntry = (entry) => {
-    if (entry.id !== selectedEntryId) {
-      setCheckInCondition('');
-      setBrokenDescription('');
-      setRepairResolution('');
-      setIsRepairFormOpen(false);
-    }
-    setSelectedEntryId(entry.id);
-    setHistory(null);
-  };
+  const handleSelectEntry = useCallback(
+    (entry) => {
+      if (entry.id !== selectedEntryId) {
+        setCheckInCondition('');
+        setBrokenDescription('');
+        setRepairResolution('');
+        setIsRepairFormOpen(false);
+      }
+      setSelectedEntryId(entry.id);
+      setHistory(null);
+    },
+    [selectedEntryId],
+  );
 
   const handleCheckOut = async () => {
     if (!selectedEntry) {
@@ -235,11 +239,7 @@ const InventoryTablePage = ({ inventoryName }) => {
     setError(null);
 
     try {
-      await sheetRef.current.repair(
-        selectedEntry,
-        { resolution, repairedBy: authedUser },
-        token,
-      );
+      await sheetRef.current.repair(selectedEntry, { resolution, repairedBy: authedUser }, token);
       await reloadInventory();
       setRepairResolution('');
       setIsRepairFormOpen(false);
@@ -269,52 +269,53 @@ const InventoryTablePage = ({ inventoryName }) => {
     }
   };
 
-  const columns = useMemo(() => [
-    {
-      id: 'selection',
-      header: 'Select',
-      enableSorting: false,
-      cell: ({ row }) => (
-        <input
-          type="radio"
-          name="selected-inventory-entry"
-          aria-label={`Select item ${row.original.id} - ${row.original.description}`}
-          checked={row.original.id === selectedEntryId}
-          disabled={!row.original.id}
-          onChange={() => handleSelectEntry(row.original)}
-        />
-      ),
-    },
-    {
-      header: 'ID',
-      accessorKey: 'id',
-    },
-    {
-      header: 'Description',
-      accessorKey: 'description',
-    },
-    {
-      header: 'Who',
-      accessorKey: 'who',
-    },
-    {
-      header: 'Status',
-      accessorKey: 'status',
-    },
-    {
-      header: 'Date',
-      accessorKey: 'date',
-    },
-    {
-      header: 'Notes',
-      accessorKey: 'notes',
-    }
-  ], [selectedEntryId]);
+  const columns = useMemo(
+    () => [
+      {
+        id: 'selection',
+        header: 'Select',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <input
+            type="radio"
+            name="selected-inventory-entry"
+            aria-label={`Select item ${row.original.id} - ${row.original.description}`}
+            checked={row.original.id === selectedEntryId}
+            disabled={!row.original.id}
+            onChange={() => handleSelectEntry(row.original)}
+          />
+        ),
+      },
+      {
+        header: 'ID',
+        accessorKey: 'id',
+      },
+      {
+        header: 'Description',
+        accessorKey: 'description',
+      },
+      {
+        header: 'Who',
+        accessorKey: 'who',
+      },
+      {
+        header: 'Status',
+        accessorKey: 'status',
+      },
+      {
+        header: 'Date',
+        accessorKey: 'date',
+      },
+      {
+        header: 'Notes',
+        accessorKey: 'notes',
+      },
+    ],
+    [handleSelectEntry, selectedEntryId],
+  );
 
   const filteredData = useMemo(
-    () => (statusFilter === 'all'
-      ? data
-      : data.filter((entry) => entry.status === statusFilter)),
+    () => (statusFilter === 'all' ? data : data.filter((entry) => entry.status === statusFilter)),
     [data, statusFilter],
   );
 
@@ -333,16 +334,17 @@ const InventoryTablePage = ({ inventoryName }) => {
   }
 
   if (error && !inventoryInfo) {
-    return <div className="page-content" role="alert">Error: {error}</div>;
+    return (
+      <div className="page-content" role="alert">
+        Error: {error}
+      </div>
+    );
   }
 
   return (
     <main className="page-content inventory-container" style={{ padding: '20px' }}>
       <h1>
-        {inventoryIconClass && (
-          <i className={`fi ${inventoryIconClass}`} aria-hidden="true" />
-        )}
-        {' '}
+        {inventoryIconClass && <i className={`fi ${inventoryIconClass}`} aria-hidden="true" />}{' '}
         {inventoryInfo.name} Inventory
       </h1>
       <h3>Location: {inventoryInfo.location}</h3>
@@ -372,20 +374,32 @@ const InventoryTablePage = ({ inventoryName }) => {
         </select>
       </div>
 
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: '12px',
+          alignItems: 'center',
+          marginBottom: '16px',
+          flexWrap: 'wrap',
+        }}
+      >
         {selectedEntry && (
           <span style={{ fontWeight: 600 }}>
-            Selected {inventoryInfo.name}: {selectedEntry.description} - {selectedEntry.id} ({selectedEntry.status})
+            Selected {inventoryInfo.name}: {selectedEntry.description} - {selectedEntry.id} (
+            {selectedEntry.status})
           </span>
         )}
 
-        <div id="checkout-container" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}>
+        <div
+          id="checkout-container"
+          style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}
+        >
           <button
             type="button"
             onClick={handleCheckOut}
             disabled={!canCheckOut || !selectedRosterName || !!rosterError || isUpdating}
           >
-             Checkout
+            Checkout
           </button>
 
           <label htmlFor="roster-member-select">Roster member:</label>
@@ -404,7 +418,10 @@ const InventoryTablePage = ({ inventoryName }) => {
           </select>
         </div>
 
-        <div id="checkin-container" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}>
+        <div
+          id="checkin-container"
+          style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}
+        >
           <button
             type="button"
             onClick={handleCheckIn}
@@ -415,7 +432,7 @@ const InventoryTablePage = ({ inventoryName }) => {
               isUpdating
             }
           >
-             Checkin
+            Checkin
           </button>
           <label htmlFor="check-in-condition">Condition:</label>
           <select
@@ -444,7 +461,10 @@ const InventoryTablePage = ({ inventoryName }) => {
             />
           </div>
         )}
-        <div id="repair-container" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}>
+        <div
+          id="repair-container"
+          style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}
+        >
           <button
             type="button"
             onClick={handleRepair}
@@ -479,7 +499,10 @@ const InventoryTablePage = ({ inventoryName }) => {
           </form>
         )}
 
-        <div id="history-container" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}>
+        <div
+          id="history-container"
+          style={{ display: 'flex', gap: '8px', alignItems: 'center', flexBasis: '100%' }}
+        >
           <button
             type="button"
             onClick={handleShowHistory}
@@ -492,7 +515,9 @@ const InventoryTablePage = ({ inventoryName }) => {
 
       {history && (
         <div className="table-scroll">
-          <h3>History for {selectedEntry ? `${selectedEntry.id} - ${selectedEntry.description}` : ''}</h3>
+          <h3>
+            History for {selectedEntry ? `${selectedEntry.id} - ${selectedEntry.description}` : ''}
+          </h3>
           {history.length === 0 ? (
             <p>No history recorded for this entry yet.</p>
           ) : (
@@ -500,7 +525,9 @@ const InventoryTablePage = ({ inventoryName }) => {
               <thead>
                 <tr>
                   {HISTORY_HEADERS.map((header) => (
-                    <th key={header} scope="col">{header}</th>
+                    <th key={header} scope="col">
+                      {header}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -549,7 +576,9 @@ const InventoryTablePage = ({ inventoryName }) => {
                             ? ' (descending)'
                             : ''}
                       </button>
-                    ) : flexRender(header.column.columnDef.header, header.getContext())}
+                    ) : (
+                      flexRender(header.column.columnDef.header, header.getContext())
+                    )}
                   </th>
                 ))}
               </tr>
@@ -560,21 +589,23 @@ const InventoryTablePage = ({ inventoryName }) => {
               <tr>
                 <td colSpan={columns.length}>No inventory entries match this filter.</td>
               </tr>
-            ) : table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
-                onClick={() => handleSelectEntry(row.original)}
-                className={row.original.id === selectedEntryId ? 'is-selected' : undefined}
-                aria-selected={row.original.id === selectedEntryId}
-                style={{ cursor: 'pointer' }}
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            ) : (
+              table.getRowModel().rows.map((row) => (
+                <tr
+                  key={row.id}
+                  onClick={() => handleSelectEntry(row.original)}
+                  className={row.original.id === selectedEntryId ? 'is-selected' : undefined}
+                  aria-selected={row.original.id === selectedEntryId}
+                  style={{ cursor: 'pointer' }}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

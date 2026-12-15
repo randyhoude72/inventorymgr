@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { INVENTORY_SCOPE } from '../api/inventorySheet';
 import { fetchWithAccessToken } from '../api/googleSheets';
 import { loadGoogleIdentity } from '../api/googleIdentity';
@@ -112,36 +112,38 @@ export default function GoogleLoginButton() {
   };
 
   return (
-     <div style={styles.container}>
-       <div className="card" style={styles.card}>
-         <button onClick={loginGoogleUser} disabled={!isSdkReady}>Login with Google</button>
-         {(configError || sdkError) && (
-           <p role="alert" style={styles.error}>
-             {configError?.message || sdkError}
-           </p>
-         )}
-       </div>
+    <div style={styles.container}>
+      <div className="card" style={styles.card}>
+        <button onClick={loginGoogleUser} disabled={!isSdkReady}>
+          Login with Google
+        </button>
+        {(configError || sdkError) && (
+          <p role="alert" style={styles.error}>
+            {configError?.message || sdkError}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
 const styles = {
-    container: {
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        minHeight: '80vh', // Make it take up most of the screen height
-        padding: '20px',
-    },
-    card: {
-        maxWidth: '400px',
-        padding: '30px',
-        border: '1px solid #ccc',
-        borderRadius: '8px',
-        boxShadow: '2px 2px 10px rgba(0,0,0,0.1)',
-    },
-    error: {
-      color: '#b00020',
-      marginTop: '12px',
-    },
+  container: {
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: '80vh', // Make it take up most of the screen height
+    padding: '20px',
+  },
+  card: {
+    maxWidth: '400px',
+    padding: '30px',
+    border: '1px solid #ccc',
+    borderRadius: '8px',
+    boxShadow: '2px 2px 10px rgba(0,0,0,0.1)',
+  },
+  error: {
+    color: '#b00020',
+    marginTop: '12px',
+  },
 };
